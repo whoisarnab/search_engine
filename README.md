@@ -57,6 +57,51 @@ frontend build or mock data is used. Use `--web-root DIRECTORY` to serve a
 different frontend directory. The default database is `minisearch.sqlite` in
 the current working directory.
 
+### Static demo and GitHub Pages
+
+MiniSearch also has a separate, backend-free static demo. It uses the same
+responsive design, but searches a JSON export of indexed documents entirely in
+the browser with BM25. It does not run a crawl, API, or C++ search engine on
+GitHub Pages. The complete C++ engine and its live API/frontend remain available
+for local use as described above.
+
+Export your local SQLite index before previewing or deploying. The export
+contains document URLs, metadata, stored content, indexed term frequencies, and
+document lengths; it includes only documents present in the SQLite index:
+
+```sh
+python3 tools/export_static_index.py \
+  --db ./minisearch.sqlite \
+  --output ./frontend/index.json
+```
+
+The JSON file is the site's searchable corpus. Review it before publishing:
+GitHub Pages makes its contents publicly downloadable. Preview the demo using a
+static file server (the search itself needs no backend):
+
+```sh
+python3 -m http.server 8000 --directory frontend
+```
+
+Then open <http://127.0.0.1:8000/static.html>. Keyword searches support “Any
+word” (OR) and “All words” (AND), ranked by BM25 with highlighted snippets,
+result counts, and search latency.
+
+Run the static search and SQLite export tests with:
+
+```sh
+node --test tests/static_demo.test.js
+python3 -m unittest tests/test_static_export.py
+```
+
+To deploy, commit `frontend/index.json` with the exported content, push to
+`master`, and enable **Settings → Pages → GitHub Actions** in the repository.
+The workflow in `.github/workflows/pages.yml` validates the export and deploys
+the standalone static demo to the repository's GitHub Pages URL. It deliberately
+fails if no non-empty exported index is committed; the SQLite database itself
+is not uploaded or used by the workflow. Re-export and commit the JSON whenever
+the local index changes.
+
 The API returns JSON:
 
 ```sh
