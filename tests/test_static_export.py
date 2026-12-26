@@ -37,12 +37,16 @@ class StaticIndexExportTests(unittest.TestCase):
                     );
                     INSERT INTO documents VALUES
                         ('https://example.org/indexed', 'A page', 'Summary', 'stored body'),
+                        ('https://example.org/excluded', 'Restricted page', '', 'licensed content'),
                         ('https://example.org/unindexed', 'Not indexed', '', 'ignored body');
                     INSERT INTO indexed_documents VALUES
-                        ('https://example.org/indexed', 2);
+                        ('https://example.org/indexed', 2),
+                        ('https://example.org/excluded', 2);
                     INSERT INTO postings VALUES
                         ('https://example.org/indexed', 'body', 1),
-                        ('https://example.org/indexed', 'stored', 1);
+                        ('https://example.org/indexed', 'stored', 1),
+                        ('https://example.org/excluded', 'content', 1),
+                        ('https://example.org/excluded', 'licensed', 1);
                     """
                 )
 
@@ -54,6 +58,8 @@ class StaticIndexExportTests(unittest.TestCase):
                     str(database_path),
                     "--output",
                     str(output_path),
+                    "--exclude-url",
+                    "https://example.org/excluded",
                 ],
                 check=True,
                 capture_output=True,

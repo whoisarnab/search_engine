@@ -67,13 +67,22 @@ for local use as described above.
 
 Export your local SQLite index before previewing or deploying. The export
 contains document URLs, metadata, stored content, indexed term frequencies, and
-document lengths; it includes only documents present in the SQLite index:
+document lengths; it includes only indexed documents:
 
 ```sh
 python3 tools/export_static_index.py \
   --db ./minisearch.sqlite \
-  --output ./frontend/index.json
+  --output ./frontend/index.json \
+  --exclude-url https://oceanservice.noaa.gov/education/literacy.html
 ```
+
+The current sample corpus contains NOAA National Ocean Service Education
+material. NOAA's [website disclaimer](https://oceanservice.noaa.gov/disclaimer.html)
+states that site information may be distributed or copied unless specifically
+noted otherwise. The page `literacy.html` is excluded because its content
+identifies National Marine Educators Association material under CC BY-NC-SA 4.0.
+The static demo attributes the corpus to NOAA National Ocean Service, and each
+result retains its source URL and title.
 
 The JSON file is the site's searchable corpus. Review it before publishing:
 GitHub Pages makes its contents publicly downloadable. Preview the demo using a

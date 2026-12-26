@@ -1,1 +1,3 @@
 /build-clean/
+/minisearch.sqlite
+/minisearch.sqlite-*
