@@ -63,7 +63,9 @@ MiniSearch also has a separate, backend-free static demo. It uses the same
 responsive design, but searches a JSON export of indexed documents entirely in
 the browser with BM25. It does not run a crawl, API, or C++ search engine on
 GitHub Pages. The complete C++ engine and its live API/frontend remain available
-for local use as described above.
+for local use as described above. The static page also lists the exported
+documents under “Indexed Documents” with title filtering and links to their
+original NOAA pages.
 
 Export your local SQLite index before previewing or deploying. The export
 contains document URLs, metadata, stored content, indexed term frequencies, and

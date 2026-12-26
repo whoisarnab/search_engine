@@ -93,6 +93,32 @@
           </button>
         </nav>
       </section>
+
+      <section class="documents-section" aria-labelledby="documents-title">
+        <div class="documents-header">
+          <div>
+            <p class="results-label">BROWSE THE INDEX</p>
+            <h2 id="documents-title">Indexed Documents</h2>
+          </div>
+          <span class="documents-count" id="documents-count" aria-live="polite">Loading index…</span>
+        </div>
+
+        <label class="visually-hidden" for="document-filter">Filter documents by title</label>
+        <div class="documents-filter">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10.8" cy="10.8" r="6.8"></circle>
+            <path d="m16 16 4.2 4.2"></path>
+          </svg>
+          <input id="document-filter" type="search" placeholder="Filter by document title" autocomplete="off">
+        </div>
+
+        <p class="documents-match-count" id="documents-match-count" aria-live="polite"></p>
+        <ul class="documents-list" id="documents-list"></ul>
+        <div class="documents-empty" id="documents-empty" role="status" hidden></div>
+        <a class="documents-attribution" href="https://oceanservice.noaa.gov/education/" target="_blank" rel="noopener noreferrer">
+          NOAA Educational Resources
+        </a>
+      </section>
     </main>
 
     <footer class="footer">

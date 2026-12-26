@@ -15,6 +15,11 @@ const nextButton = document.querySelector("#next-page");
 const queryError = document.querySelector("#query-error");
 const apiStatus = document.querySelector("#api-status");
 const indexCount = document.querySelector("#index-count");
+const documentCount = document.querySelector("#documents-count");
+const documentFilter = document.querySelector("#document-filter");
+const documentMatchCount = document.querySelector("#documents-match-count");
+const documentList = document.querySelector("#documents-list");
+const documentEmpty = document.querySelector("#documents-empty");
 
 const pageSize = 10;
 const state = { query: "", mode: "OR", page: 1, index: null };
@@ -64,6 +69,47 @@ function safeHttpUrl(value) {
   } catch {
     return null;
   }
+}
+
+function renderIndexedDocuments() {
+  if (!state.index) return;
+  const documents = state.index.documents;
+  const filter = documentFilter.value.trim().toLowerCase();
+  const matches = documents.filter((indexedDocument) =>
+    indexedDocument.title.toLowerCase().includes(filter)
+  );
+
+  documentList.replaceChildren();
+  for (const indexedDocument of matches) {
+    const item = document.createElement("li");
+    item.className = "document-item";
+    const safeUrl = safeHttpUrl(indexedDocument.url);
+    const title = safeUrl ? document.createElement("a") : document.createElement("span");
+    title.className = "document-title";
+    title.textContent = indexedDocument.title || indexedDocument.url;
+    if (safeUrl) {
+      title.href = safeUrl;
+      title.target = "_blank";
+      title.rel = "noopener noreferrer";
+    }
+
+    const url = document.createElement("span");
+    url.className = "document-url";
+    url.textContent = indexedDocument.url;
+    item.append(title, url);
+    documentList.append(item);
+  }
+
+  documentCount.textContent = `${documents.length.toLocaleString()} indexed ${
+    documents.length === 1 ? "document" : "documents"
+  }`;
+  documentMatchCount.textContent = filter
+    ? `Showing ${matches.length.toLocaleString()} of ${documents.length.toLocaleString()}`
+    : `Showing all ${documents.length.toLocaleString()} documents`;
+  documentEmpty.hidden = matches.length > 0;
+  documentEmpty.textContent = filter
+    ? `No documents match “${filter}”. Try another title.`
+    : "There are no indexed documents to display.";
 }
 
 function makeResultCard(result, offset) {
@@ -199,9 +245,11 @@ async function loadIndex() {
     state.index = index;
     indexCount.textContent = `${index.documents.length.toLocaleString()} pages indexed`;
     setStatus(true, "Static index ready");
+    renderIndexedDocuments();
   } catch (error) {
     setStatus(false, "Index unavailable");
     indexCount.textContent = "Export an index to get started";
+    documentCount.textContent = "Document list unavailable";
     showError(error.message || "The exported index could not be loaded.");
     throw error;
   }
@@ -225,6 +273,7 @@ modeButtons.forEach((button) => {
 
 previousButton.addEventListener("click", () => search(Math.max(1, state.page - 1)));
 nextButton.addEventListener("click", () => search(state.page + 1));
+documentFilter.addEventListener("input", renderIndexedDocuments);
 
 loadIndex().then(() => {
   const initialQuery = new URLSearchParams(window.location.search).get("q");
