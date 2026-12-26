@@ -1,0 +1,2 @@
+/usr/bin/ar qc libminisearch_crawler.a CMakeFiles/minisearch_crawler.dir/src/crawler/crawler.cpp.o CMakeFiles/minisearch_crawler.dir/src/crawler/html_parser.cpp.o CMakeFiles/minisearch_crawler.dir/src/crawler/robots.cpp.o
+/usr/bin/ranlib libminisearch_crawler.a

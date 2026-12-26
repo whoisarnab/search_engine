@@ -1,0 +1,67 @@
+Start testing: Dec 26 22:06 IST
+----------------------------------------------------------
+1/4 Testing: crawler_tests
+1/4 Test: crawler_tests
+Command: "/Users/arnabbarman/Desktop/PO/search/build/crawler_tests"
+Directory: /Users/arnabbarman/Desktop/PO/search/build
+"crawler_tests" start time: Dec 26 22:06 IST
+Output:
+----------------------------------------------------------
+All crawler tests passed
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"crawler_tests" end time: Dec 26 22:06 IST
+"crawler_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/4 Testing: text_processing_tests
+2/4 Test: text_processing_tests
+Command: "/Users/arnabbarman/Desktop/PO/search/build/text_processing_tests"
+Directory: /Users/arnabbarman/Desktop/PO/search/build
+"text_processing_tests" start time: Dec 26 22:06 IST
+Output:
+----------------------------------------------------------
+All text-processing tests passed
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"text_processing_tests" end time: Dec 26 22:06 IST
+"text_processing_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/4 Testing: inverted_index_tests
+3/4 Test: inverted_index_tests
+Command: "/Users/arnabbarman/Desktop/PO/search/build/inverted_index_tests"
+Directory: /Users/arnabbarman/Desktop/PO/search/build
+"inverted_index_tests" start time: Dec 26 22:06 IST
+Output:
+----------------------------------------------------------
+All inverted-index tests passed
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"inverted_index_tests" end time: Dec 26 22:06 IST
+"inverted_index_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/4 Testing: sqlite_storage_tests
+4/4 Test: sqlite_storage_tests
+Command: "/Users/arnabbarman/Desktop/PO/search/build/sqlite_storage_tests"
+Directory: /Users/arnabbarman/Desktop/PO/search/build
+"sqlite_storage_tests" start time: Dec 26 22:06 IST
+Output:
+----------------------------------------------------------
+All SQLite storage tests passed
+<end of output>
+Test time =   0.59 sec
+----------------------------------------------------------
+Test Passed.
+"sqlite_storage_tests" end time: Dec 26 22:06 IST
+"sqlite_storage_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 26 22:06 IST

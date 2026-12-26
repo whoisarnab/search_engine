@@ -1,0 +1,2 @@
+/usr/bin/ar qc libminisearch_text.a CMakeFiles/minisearch_text.dir/src/text_processor.cpp.o
+/usr/bin/ranlib libminisearch_text.a

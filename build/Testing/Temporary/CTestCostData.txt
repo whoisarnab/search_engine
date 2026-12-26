@@ -1,0 +1,5 @@
+crawler_tests 13 0.000279641
+text_processing_tests 9 0.000326708
+inverted_index_tests 6 0.000323319
+sqlite_storage_tests 3 0.196109
+---

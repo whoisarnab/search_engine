@@ -1,0 +1,48 @@
+# Architecture
+
+MiniSearch is organized as small C++20 libraries with public headers in
+`include/minisearch` and implementation files in `src`.
+
+## Current phase
+
+- `TextProcessor` is a shared library that normalizes and tokenizes text.
+- `crawler::Crawler` owns crawl configuration, performs bounded breadth-first
+  traversal, and uses libcurl for HTTP(S).
+- `crawler::HtmlParser` extracts a document title, meta description, visible
+  body text, and anchor destinations from HTML while skipping common hidden
+  content.
+- `crawler::RobotsRules` parses robots.txt groups and resolves matching
+  Allow/Disallow directives and Crawl-delay.
+- `minisearch-crawl` is a small CLI for exercising the crawler.
+- `InvertedIndex` consumes text through `TextProcessor`, stores one posting
+  per term/document with term frequency, and tracks document frequency,
+  indexed length, and document count. Re-indexing a document ID replaces its
+  former postings.
+- `SQLiteStorage` transactionally persists document metadata/content and the
+  complete inverted index, including postings, term document frequencies,
+  document lengths, and total indexed document count. It also provides
+  document upsert, lookup, listing, and deletion by URL.
+
+The crawler emits `CrawledPage` values independently from storage. Callers can
+map a crawled page to a `StoredDocument` and pass its URL as the stable index
+ID; network crawling is not coupled to SQLite.
+
+```mermaid
+flowchart LR
+    HTML[HTML response] --> Parser[HTML parser]
+    Parser --> Page[CrawledPage text]
+    Page --> Index[InvertedIndex]
+    Text[TextProcessor] --> Parser
+    Text --> Index
+    Index --> Postings[Term postings and document statistics]
+    Page --> Storage[SQLiteStorage]
+    Index --> Storage
+    Storage --> Database[(SQLite documents, terms and postings)]
+    Postings -. future .-> Search[Search and ranking]
+```
+
+## Planned modules
+
+Later phases will add a ranking/search service, a cpp-httplib API, and a
+static frontend. Each phase should add focused tests before being integrated
+into the executable.
