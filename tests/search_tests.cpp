@@ -6,9 +6,11 @@
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
+#include <future>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -131,6 +133,15 @@ void test_search_modes_phrases_ranking_and_persisted_loading() {
     expect(ranked[0].score > 0.0 &&
                ranked[0].snippet.find("<mark>beta</mark>") != std::string::npos,
            "return a score and highlight matched snippet terms");
+
+    std::vector<std::future<std::size_t>> concurrent_searches;
+    for (int i = 0; i < 8; ++i) {
+        concurrent_searches.push_back(std::async(std::launch::async, [&engine] {
+            return engine.search("beta").size();
+        }));
+    }
+    for (auto& search : concurrent_searches)
+        expect(search.get() == 2, "serve concurrent cached search requests safely");
 
     options.top_k = 1;
     const auto limited = engine.search("alpha beta", options);

@@ -2,8 +2,11 @@
 
 #include <sqlite3.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <future>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -224,6 +227,7 @@ SQLiteStorage::SQLiteStorage(std::string database_path, TextProcessor text_proce
             "term_frequency INTEGER NOT NULL CHECK(term_frequency > 0),"
             "PRIMARY KEY(term, url)"
             ");"
+            "CREATE INDEX IF NOT EXISTS postings_by_url ON postings(url, term);"
             "CREATE TABLE IF NOT EXISTS index_statistics ("
             "id INTEGER PRIMARY KEY CHECK(id = 1),"
             "total_documents INTEGER NOT NULL CHECK(total_documents >= 0)"
@@ -241,12 +245,55 @@ SQLiteStorage::~SQLiteStorage() {
 }
 
 void SQLiteStorage::upsert_document(const StoredDocument& document) {
-    if (document.url.empty()) throw std::invalid_argument("document URL cannot be empty");
+    upsert_documents(std::span<const StoredDocument>(&document, 1), 1);
+}
 
-    const auto tokens = text_processor_.tokenize(document.content);
-    InvertedIndex::PostingList frequencies;
-    frequencies.reserve(tokens.size());
-    for (const auto& token : tokens) ++frequencies[token];
+void SQLiteStorage::upsert_documents(const std::vector<StoredDocument>& documents,
+                                     std::size_t worker_count) {
+    upsert_documents(std::span<const StoredDocument>(documents.data(), documents.size()),
+                     worker_count);
+}
+
+void SQLiteStorage::upsert_documents(std::span<const StoredDocument> documents,
+                                     std::size_t worker_count) {
+    if (worker_count == 0) throw std::invalid_argument("worker_count must be positive");
+    if (documents.empty()) return;
+
+    struct PreparedDocument {
+        std::size_t length{};
+        InvertedIndex::PostingList term_frequencies;
+    };
+    std::vector<PreparedDocument> prepared(documents.size());
+    const auto prepare_range = [&](std::size_t begin, std::size_t end) {
+        for (auto i = begin; i < end; ++i) {
+            const auto& document = documents[i];
+            if (document.url.empty())
+                throw std::invalid_argument("document URL cannot be empty");
+            const auto tokens = text_processor_.tokenize(document.content);
+            auto& indexed = prepared[i];
+            indexed.length = tokens.size();
+            indexed.term_frequencies.reserve(tokens.size());
+            for (const auto& token : tokens) ++indexed.term_frequencies[token];
+        }
+    };
+
+    const auto workers = std::min({worker_count, documents.size(), std::size_t{32}});
+    if (workers == 1) {
+        prepare_range(0, documents.size());
+    } else {
+        std::vector<std::future<void>> jobs;
+        jobs.reserve(workers);
+        const auto chunk_size = documents.size() / workers;
+        const auto remainder = documents.size() % workers;
+        std::size_t begin = 0;
+        for (std::size_t worker = 0; worker < workers; ++worker) {
+            const auto count = chunk_size + (worker < remainder ? 1 : 0);
+            const auto end = begin + count;
+            jobs.push_back(std::async(std::launch::async, prepare_range, begin, end));
+            begin = end;
+        }
+        for (auto& job : jobs) job.get();
+    }
 
     Transaction transaction(database_);
     Statement save_document(
@@ -254,22 +301,65 @@ void SQLiteStorage::upsert_document(const StoredDocument& document) {
         "INSERT INTO documents(url, title, description, content) VALUES(?1, ?2, ?3, ?4) "
         "ON CONFLICT(url) DO UPDATE SET title = excluded.title, "
         "description = excluded.description, content = excluded.content");
-    save_document.bind_text(1, document.url);
-    save_document.bind_text(2, document.title);
-    save_document.bind_text(3, document.description);
-    save_document.bind_text(4, document.content);
-    save_document.execute();
-
-    remove_document_postings(database_, document.url);
-
+    Statement remove_last_posting_terms(
+        database_,
+        "DELETE FROM terms WHERE document_frequency = 1 "
+        "AND term IN (SELECT term FROM postings WHERE url = ?1)");
+    Statement decrement(
+        database_,
+        "UPDATE terms SET document_frequency = document_frequency - 1 "
+        "WHERE term IN (SELECT term FROM postings WHERE url = ?1)");
+    Statement remove_postings(database_, "DELETE FROM postings WHERE url = ?1");
     Statement save_length(
         database_,
         "INSERT INTO indexed_documents(url, document_length) VALUES(?1, ?2) "
         "ON CONFLICT(url) DO UPDATE SET document_length = excluded.document_length");
-    save_length.bind_text(1, document.url);
-    save_length.bind_size(2, tokens.size());
-    save_length.execute();
-    insert_document_postings(database_, document.url, frequencies);
+    Statement insert_term(
+        database_,
+        "INSERT INTO terms(term, document_frequency) VALUES(?1, 1) "
+        "ON CONFLICT(term) DO UPDATE SET document_frequency = document_frequency + 1");
+    Statement insert_posting(
+        database_,
+        "INSERT INTO postings(term, url, term_frequency) VALUES(?1, ?2, ?3)");
+
+    for (std::size_t i = 0; i < documents.size(); ++i) {
+        const auto& document = documents[i];
+        const auto& indexed = prepared[i];
+
+        save_document.bind_text(1, document.url);
+        save_document.bind_text(2, document.title);
+        save_document.bind_text(3, document.description);
+        save_document.bind_text(4, document.content);
+        save_document.execute();
+        save_document.reset();
+
+        remove_last_posting_terms.bind_text(1, document.url);
+        remove_last_posting_terms.execute();
+        remove_last_posting_terms.reset();
+        decrement.bind_text(1, document.url);
+        decrement.execute();
+        decrement.reset();
+        remove_postings.bind_text(1, document.url);
+        remove_postings.execute();
+        remove_postings.reset();
+
+        save_length.bind_text(1, document.url);
+        save_length.bind_size(2, indexed.length);
+        save_length.execute();
+        save_length.reset();
+
+        for (const auto& [term, frequency] : indexed.term_frequencies) {
+            insert_term.bind_text(1, term);
+            insert_term.execute();
+            insert_term.reset();
+
+            insert_posting.bind_text(1, term);
+            insert_posting.bind_text(2, document.url);
+            insert_posting.bind_size(3, frequency);
+            insert_posting.execute();
+            insert_posting.reset();
+        }
+    }
     update_document_statistics(database_);
     transaction.commit();
 }
@@ -295,6 +385,32 @@ std::optional<StoredDocument> SQLiteStorage::get_document(std::string_view url) 
     if (!statement.step_row()) return std::nullopt;
     return StoredDocument{statement.text_column(0), statement.text_column(1),
                           statement.text_column(2), statement.text_column(3)};
+}
+
+std::vector<StoredDocument> SQLiteStorage::get_documents(
+    const std::vector<std::string>& urls) const {
+    constexpr std::size_t max_parameters = 500;
+    std::vector<StoredDocument> documents;
+    documents.reserve(urls.size());
+    for (std::size_t begin = 0; begin < urls.size(); begin += max_parameters) {
+        const auto count = std::min(max_parameters, urls.size() - begin);
+        std::string sql =
+            "SELECT url, title, description, content FROM documents WHERE url IN (";
+        for (std::size_t i = 0; i < count; ++i) {
+            if (i > 0) sql.push_back(',');
+            sql += '?' + std::to_string(i + 1);
+        }
+        sql.push_back(')');
+
+        Statement statement(database_, sql.c_str());
+        for (std::size_t i = 0; i < count; ++i)
+            statement.bind_text(static_cast<int>(i + 1), urls[begin + i]);
+        while (statement.step_row()) {
+            documents.push_back({statement.text_column(0), statement.text_column(1),
+                                 statement.text_column(2), statement.text_column(3)});
+        }
+    }
+    return documents;
 }
 
 std::vector<StoredDocument> SQLiteStorage::get_all_documents() const {

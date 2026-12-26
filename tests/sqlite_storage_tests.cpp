@@ -132,6 +132,36 @@ void test_save_and_load_complete_index_snapshot() {
     expect(restored.document_count() == 0, "replace persisted state with an empty index");
 }
 
+void test_parallel_bulk_upserts_and_candidate_document_lookup() {
+    const TemporaryDatabase database_file;
+    minisearch::SQLiteStorage storage(database_file.path().string());
+    const std::vector<minisearch::StoredDocument> documents{
+        {"doc-a", "First", "", "shared alpha alpha"},
+        {"doc-b", "Second", "", "shared beta"},
+        {"doc-c", "Third", "", "shared gamma"},
+    };
+    storage.upsert_documents(documents, 2);
+
+    expect(storage.indexed_document_count() == 3,
+           "bulk indexing commits the whole document collection");
+    expect(storage.get_documents({"doc-c", "missing", "doc-a"}).size() == 2,
+           "load selected documents in a bounded batch query");
+    minisearch::InvertedIndex index;
+    storage.load_index(index);
+    expect(index.document_frequency("shared") == 3 &&
+               index.postings("alpha")->at("doc-a") == 2,
+           "bulk indexing preserves document and term frequencies");
+
+    bool threw = false;
+    try {
+        storage.upsert_documents(documents, 0);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    expect(threw && storage.indexed_document_count() == 3,
+           "reject a zero-worker bulk index without changing persisted documents");
+}
+
 void test_database_open_errors_are_reported() {
     const TemporaryDatabase database_file;
     const auto invalid_path = database_file.path().parent_path() /
@@ -151,6 +181,7 @@ void test_database_open_errors_are_reported() {
 int main() {
     test_document_persistence_updates_deletion_and_reopening();
     test_save_and_load_complete_index_snapshot();
+    test_parallel_bulk_upserts_and_candidate_document_lookup();
     test_database_open_errors_are_reported();
     std::cout << "All SQLite storage tests passed\n";
 }

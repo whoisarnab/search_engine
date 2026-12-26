@@ -1,7 +1,11 @@
 #include "minisearch/search.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <functional>
 #include <limits>
+#include <list>
+#include <mutex>
 #include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
@@ -9,6 +13,13 @@
 
 namespace minisearch {
 namespace {
+
+constexpr std::size_t kSearchCacheCapacity = 128;
+constexpr auto kSearchCacheLifetime = std::chrono::seconds(5);
+
+void combine_hash(std::size_t& seed, std::size_t value) {
+    seed ^= value + 0x9e3779b9 + (seed << 6) + (seed >> 2);
+}
 
 bool contains_phrase(const std::vector<std::string>& document_tokens,
                      const std::vector<std::string>& phrase) {
@@ -70,6 +81,17 @@ SearchEngine::SearchEngine(const SQLiteStorage& storage, TextProcessor text_proc
     storage_.load_index(index_);
 }
 
+std::size_t SearchEngine::CacheKeyHash::operator()(const CacheKey& key) const noexcept {
+    std::size_t result = std::hash<std::string>{}(key.query);
+    combine_hash(result, std::hash<int>{}(static_cast<int>(key.mode)));
+    combine_hash(result, std::hash<int>{}(static_cast<int>(key.ranking)));
+    combine_hash(result, std::hash<double>{}(key.k1));
+    combine_hash(result, std::hash<double>{}(key.b));
+    combine_hash(result, std::hash<std::size_t>{}(key.top_k));
+    combine_hash(result, std::hash<std::size_t>{}(key.offset));
+    return result;
+}
+
 std::vector<SearchResult> SearchEngine::search(std::string_view query,
                                                const SearchOptions& options) const {
     return search_page(query, options, 0).results;
@@ -88,20 +110,31 @@ SearchPage SearchEngine::search_page(std::string_view query,
         throw std::invalid_argument("unsupported ranking algorithm");
 
     const BM25Ranker bm25(options.bm25);
+    const CacheKey cache_key{std::string(query), options.mode, options.ranking,
+                             options.bm25.k1, options.bm25.b, options.top_k, offset};
+    {
+        std::lock_guard lock(cache_->mutex);
+        const auto cached = cache_->lookup.find(cache_key);
+        if (cached != cache_->lookup.end()) {
+            if (std::chrono::steady_clock::now() - cached->second->cached_at <
+                kSearchCacheLifetime) {
+                cache_->entries.splice(cache_->entries.begin(), cache_->entries,
+                                       cached->second);
+                return cached->second->page;
+            }
+            cache_->entries.erase(cached->second);
+            cache_->lookup.erase(cached);
+        }
+    }
+
     const TFIDFRanker tfidf;
     const auto document_count = index_.document_count();
     if (document_count == 0) return {};
 
-    std::size_t total_length = 0;
-    const auto snapshot = index_.snapshot();
-    for (const auto& [document_id, document] : snapshot) {
-        (void)document_id;
-        if (document.length > std::numeric_limits<std::size_t>::max() - total_length)
-            throw std::overflow_error("total indexed document length overflows");
-        total_length += document.length;
-    }
     const double average_length =
-        static_cast<double>(total_length) / static_cast<double>(document_count);
+        static_cast<double>(index_.total_document_length()) /
+        static_cast<double>(document_count);
+    const auto& snapshot = index_.documents();
 
     std::unordered_set<std::string> candidates;
     if (options.mode == QueryMode::And) {
@@ -160,8 +193,12 @@ SearchPage SearchEngine::search_page(std::string_view query,
         }
     }
 
+    std::vector<std::string> candidate_document_ids;
+    candidate_document_ids.reserve(candidates.size());
+    for (const auto& candidate : candidates)
+        candidate_document_ids.push_back(candidate);
     std::unordered_map<std::string, StoredDocument> stored_documents;
-    for (auto& document : storage_.get_all_documents()) {
+    for (auto& document : storage_.get_documents(candidate_document_ids)) {
         const auto url = document.url;
         stored_documents.emplace(url, std::move(document));
     }
@@ -241,7 +278,26 @@ SearchPage SearchEngine::search_page(std::string_view query,
     if (offset >= results.size()) return {{}, total_results};
     results.erase(results.begin(), results.begin() + static_cast<std::ptrdiff_t>(offset));
     if (results.size() > options.top_k) results.resize(options.top_k);
-    return {std::move(results), total_results};
+    SearchPage page{std::move(results), total_results};
+    {
+        std::lock_guard lock(cache_->mutex);
+        const auto cached = cache_->lookup.find(cache_key);
+        if (cached != cache_->lookup.end()) {
+            cached->second->page = page;
+            cached->second->cached_at = std::chrono::steady_clock::now();
+            cache_->entries.splice(cache_->entries.begin(), cache_->entries,
+                                   cached->second);
+        } else {
+            cache_->entries.push_front(
+                CacheEntry{cache_key, page, std::chrono::steady_clock::now()});
+            cache_->lookup.emplace(cache_->entries.front().key, cache_->entries.begin());
+            if (cache_->entries.size() > kSearchCacheCapacity) {
+                cache_->lookup.erase(cache_->entries.back().key);
+                cache_->entries.pop_back();
+            }
+        }
+    }
+    return page;
 }
 
 } // namespace minisearch

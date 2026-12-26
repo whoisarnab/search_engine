@@ -13,6 +13,7 @@ struct CrawlConfig {
     std::size_t max_pages{100};
     std::size_t max_depth{2};
     std::size_t max_response_bytes{2 * 1024 * 1024};
+    std::size_t max_concurrent_requests{4};
     std::chrono::milliseconds request_timeout{10000};
     std::chrono::milliseconds default_delay{1000};
     std::string user_agent{"MiniSearchBot/0.1"};

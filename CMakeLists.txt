@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 project(MiniSearch VERSION 0.1.0 LANGUAGES CXX)
 
+option(MINISEARCH_BUILD_BENCHMARKS "Build MiniSearch performance benchmarks" OFF)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -83,9 +85,17 @@ target_compile_definitions(
     MINISEARCH_FRONTEND_DIR="${CMAKE_CURRENT_SOURCE_DIR}/frontend"
 )
 
+if(MINISEARCH_BUILD_BENCHMARKS)
+    add_executable(minisearch-benchmarks benchmarks/performance_benchmarks.cpp)
+    target_link_libraries(
+        minisearch-benchmarks PRIVATE
+        minisearch_crawler minisearch_search httplib::httplib
+    )
+endif()
+
 if(BUILD_TESTING)
     add_executable(crawler_tests tests/crawler_tests.cpp)
-    target_link_libraries(crawler_tests PRIVATE minisearch_crawler)
+    target_link_libraries(crawler_tests PRIVATE minisearch_crawler httplib::httplib)
     add_test(NAME crawler_tests COMMAND crawler_tests)
 
     add_executable(text_processing_tests tests/text_processing_tests.cpp)

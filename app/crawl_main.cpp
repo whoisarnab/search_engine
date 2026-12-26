@@ -1,10 +1,12 @@
 #include "minisearch/crawler/crawler.hpp"
 #include "minisearch/sqlite_storage.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <iostream>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -15,8 +17,8 @@ bool parse_size(const std::string& value, std::size_t& output) {
 }
 
 void print_usage() {
-    std::cerr << "Usage: minisearch-crawl [--pages N] [--depth N] [--db PATH] "
-                 "URL [URL ...]\n";
+    std::cerr << "Usage: minisearch-crawl [--pages N] [--depth N] "
+                 "[--concurrency N] [--db PATH] URL [URL ...]\n";
 }
 
 } // namespace
@@ -35,14 +37,22 @@ int main(int argc, char** argv) {
             }
             continue;
         }
-        if ((argument == "--pages" || argument == "--depth") && i + 1 < argc) {
+        if ((argument == "--pages" || argument == "--depth" ||
+             argument == "--concurrency") &&
+            i + 1 < argc) {
             std::size_t value = 0;
             if (!parse_size(argv[++i], value)) {
                 print_usage();
                 return 2;
             }
             if (argument == "--pages") config.max_pages = value;
-            else config.max_depth = value;
+            else if (argument == "--depth") config.max_depth = value;
+            else if (value == 0) {
+                print_usage();
+                return 2;
+            } else {
+                config.max_concurrent_requests = value;
+            }
         } else if (argument.starts_with("--")) {
             print_usage();
             return 2;
@@ -59,10 +69,17 @@ int main(int argc, char** argv) {
         const auto result = minisearch::crawler::Crawler(config).crawl(seeds);
         if (database_path) {
             minisearch::SQLiteStorage storage(*database_path);
+            std::vector<minisearch::StoredDocument> documents;
+            documents.reserve(result.pages.size());
             for (const auto& page : result.pages) {
-                storage.upsert_document(
+                documents.push_back(
                     {page.url, page.title, page.meta_description, page.text});
             }
+            const auto hardware_threads =
+                static_cast<std::size_t>(std::thread::hardware_concurrency());
+            storage.upsert_documents(documents, std::min<std::size_t>(
+                                                    std::max<std::size_t>(1, hardware_threads),
+                                                    8));
             std::cerr << "Stored " << result.pages.size() << " crawled pages in "
                       << *database_path << '\n';
         }

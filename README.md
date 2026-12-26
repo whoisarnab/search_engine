@@ -18,20 +18,23 @@ modular search and ranking, a C++ REST API, and a responsive browser UI.
 ### Build and test
 
 ```sh
-cmake -S . -B build-phase6 -DCMAKE_BUILD_TYPE=Release
-cmake --build build-phase6 --parallel
-ctest --test-dir build-phase6 --output-on-failure
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
 ```
 
 ### Crawl
 
 ```sh
-./build-phase6/minisearch-crawl --db ./minisearch.sqlite --pages 20 --depth 2 https://example.org/
+./build/minisearch-crawl --db ./minisearch.sqlite --pages 20 --depth 2 --concurrency 4 https://example.org/
 ```
 
 The CLI prints extracted page titles, URLs, normalized body text, discovered
 links, and a meta description when available. Crawling is breadth-first and
-bounded by both page count and link depth. The crawler
+bounded by both page count and link depth. Up to four requests to different
+origins run concurrently by default; requests to the same origin remain
+serialized to preserve robots and crawl-delay handling. `--concurrency` sets the
+request limit (1–64). The crawler
 identifies itself as `MiniSearchBot/0.1`, reads and caches each origin's
 `robots.txt`, applies matching Allow/Disallow rules and Crawl-delay, uses
 timeouts and a response-size cap, follows a limited number of HTTP(S) redirects,
@@ -45,7 +48,7 @@ Start the C++ server after crawling or point it at an existing MiniSearch
 SQLite database:
 
 ```sh
-./build-phase6/minisearch-server --db ./minisearch.sqlite --host 127.0.0.1 --port 8080
+./build/minisearch-server --db ./minisearch.sqlite --host 127.0.0.1 --port 8080
 ```
 
 Open <http://127.0.0.1:8080/> for the responsive search interface. The server
@@ -97,6 +100,21 @@ stored document content (using its normalized token positions), BM25 and TF-IDF
 ranking, top-K results, and highlighted snippets. The API/frontend layer
 exposes that existing index without changing crawling or storage behavior.
 
+### Performance benchmarks
+
+Benchmarks are opt-in and do not add dependencies or affect the normal build:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMINISEARCH_BUILD_BENCHMARKS=ON
+cmake --build build --target minisearch-benchmarks --parallel
+./build/minisearch-benchmarks
+```
+
+The harness measures local delayed-origin crawling, serial versus parallel
+bulk indexing, cold/cached/uncached search, BM25 score throughput, and process
+peak RSS at several collection sizes. See [the benchmark methodology and
+results](docs/performance.md); results are machine- and workload-specific.
+
 HTML parsing is intentionally dependency-light rather than a browser-grade
 HTML5 parser. `TextProcessor` lowercases ASCII and common
 Latin/Greek/Cyrillic text, removes punctuation, normalizes whitespace,
@@ -104,7 +122,7 @@ tokenizes, and optionally filters a basic English stop-word list. Crawl
 politely: a site's robots policy and terms of service take precedence, and use
 conservative limits.
 
-## Planned phases
+## Completed phases
 
 1. **Crawler and text processing** — complete.
 2. **Inverted index** — complete; in-memory, using the shared `TextProcessor`.
@@ -113,3 +131,7 @@ conservative limits.
    configurable BM25 and TF-IDF ranking, and SQLite-backed search.
 5. **REST API and responsive frontend** — complete; cpp-httplib JSON API,
    CORS, pagination, and a live-search UI served by the C++ backend.
+6. **Optimization and benchmarking** — complete; bounded concurrent crawling,
+   parallel bulk tokenization, candidate-only document retrieval, and a
+   bounded thread-safe search cache. Benchmark scope and measured results are
+   recorded in [docs/performance.md](docs/performance.md).

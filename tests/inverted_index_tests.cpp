@@ -24,6 +24,7 @@ void test_indexing_and_repeated_words() {
     expect(index.document_frequency("search") == 1, "count documents containing a term");
     expect(index.document_length("doc-1") == 3, "store indexed document token count");
     expect(index.document_count() == 1, "count indexed documents");
+    expect(index.total_document_length() == 3, "track total indexed document length");
 }
 
 void test_multiple_documents_and_text_processor_integration() {
@@ -60,6 +61,7 @@ void test_updates_replace_old_postings_without_duplicates() {
 
     expect(index.document_count() == 2, "updating an ID does not add a document");
     expect(index.document_length("doc-1") == 2, "update document length");
+    expect(index.total_document_length() == 3, "update total length when replacing a document");
     expect(index.postings("old") == nullptr, "remove terms no longer in updated document");
     expect(index.document_frequency("shared") == 2,
            "retain document frequency without duplicate entries");
@@ -70,6 +72,7 @@ void test_updates_replace_old_postings_without_duplicates() {
     index.add_or_update_document("doc-1", "");
     expect(index.document_count() == 2, "retain updated documents with no terms");
     expect(index.document_length("doc-1") == 0, "update length to zero");
+    expect(index.total_document_length() == 1, "subtract replaced document length");
     expect(index.postings("new") == nullptr, "remove all postings when updated to empty");
     expect(index.document_frequency("shared") == 1,
            "recalculate frequency after updating to empty");

@@ -19,7 +19,18 @@ void InvertedIndex::add_or_update_document(std::string document_id,
     term_frequencies.reserve(tokens.size());
     for (const auto& token : tokens) ++term_frequencies[token];
 
-    if (const auto existing = documents_.find(document_id); existing != documents_.end()) {
+    const auto document_length = tokens.size();
+    const auto existing = documents_.find(document_id);
+    auto total_length = total_document_length_;
+    if (existing != documents_.end()) {
+        if (existing->second.length > total_length)
+            throw std::logic_error("indexed document length exceeds total document length");
+        total_length -= existing->second.length;
+    }
+    if (document_length > std::numeric_limits<std::size_t>::max() - total_length)
+        throw std::overflow_error("total indexed document length overflows");
+
+    if (existing != documents_.end()) {
         for (const auto& [term, frequency] : existing->second.term_frequencies) {
             (void)frequency;
             const auto posting_list = postings_.find(term);
@@ -28,9 +39,9 @@ void InvertedIndex::add_or_update_document(std::string document_id,
         }
     }
 
-    const auto document_length = tokens.size();
     documents_.insert_or_assign(
         document_id, IndexedDocument{document_length, std::move(term_frequencies)});
+    total_document_length_ = total_length + document_length;
     const auto& indexed_document = documents_.at(document_id);
     for (const auto& [term, frequency] : indexed_document.term_frequencies) {
         postings_[term].insert_or_assign(document_id, frequency);
@@ -41,10 +52,17 @@ InvertedIndex::Snapshot InvertedIndex::snapshot() const {
     return documents_;
 }
 
+const InvertedIndex::Snapshot& InvertedIndex::documents() const noexcept {
+    return documents_;
+}
+
 void InvertedIndex::restore(Snapshot snapshot) {
     std::unordered_map<std::string, PostingList> postings;
+    std::size_t total_length = 0;
     for (const auto& [document_id, document] : snapshot) {
         if (document_id.empty()) throw std::invalid_argument("document_id cannot be empty");
+        if (document.length > std::numeric_limits<std::size_t>::max() - total_length)
+            throw std::invalid_argument("snapshot total document length overflows");
 
         std::size_t length = 0;
         for (const auto& [term, frequency] : document.term_frequencies) {
@@ -57,10 +75,12 @@ void InvertedIndex::restore(Snapshot snapshot) {
         }
         if (length != document.length)
             throw std::invalid_argument("snapshot document length does not match term frequencies");
+        total_length += document.length;
     }
 
     documents_.swap(snapshot);
     postings_.swap(postings);
+    total_document_length_ = total_length;
 }
 
 const InvertedIndex::PostingList* InvertedIndex::postings(std::string_view term) const {
@@ -82,6 +102,10 @@ std::optional<std::size_t> InvertedIndex::document_length(
 
 std::size_t InvertedIndex::document_count() const noexcept {
     return documents_.size();
+}
+
+std::size_t InvertedIndex::total_document_length() const noexcept {
+    return total_document_length_;
 }
 
 } // namespace minisearch
