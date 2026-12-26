@@ -44,6 +44,15 @@ target_include_directories(minisearch_storage PUBLIC include)
 target_link_libraries(minisearch_storage PUBLIC minisearch_index ${MINISEARCH_SQLITE_TARGET})
 target_compile_options(minisearch_storage PRIVATE -Wall -Wextra -Wpedantic)
 
+add_library(minisearch_search
+    src/query_processor.cpp
+    src/ranking.cpp
+    src/search.cpp
+)
+target_include_directories(minisearch_search PUBLIC include)
+target_link_libraries(minisearch_search PUBLIC minisearch_storage)
+target_compile_options(minisearch_search PRIVATE -Wall -Wextra -Wpedantic)
+
 add_executable(minisearch-crawl app/crawl_main.cpp)
 target_link_libraries(minisearch-crawl PRIVATE minisearch_crawler)
 
@@ -63,4 +72,8 @@ if(BUILD_TESTING)
     add_executable(sqlite_storage_tests tests/sqlite_storage_tests.cpp)
     target_link_libraries(sqlite_storage_tests PRIVATE minisearch_storage)
     add_test(NAME sqlite_storage_tests COMMAND sqlite_storage_tests)
+
+    add_executable(search_tests tests/search_tests.cpp)
+    target_link_libraries(search_tests PRIVATE minisearch_search)
+    add_test(NAME search_tests COMMAND search_tests)
 endif()

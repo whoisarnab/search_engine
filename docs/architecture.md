@@ -22,6 +22,13 @@ MiniSearch is organized as small C++20 libraries with public headers in
   complete inverted index, including postings, term document frequencies,
   document lengths, and total indexed document count. It also provides
   document upsert, lookup, listing, and deletion by URL.
+- `QueryProcessor` normalizes free-text terms and parses quoted phrases.
+- `BM25Ranker` and `TFIDFRanker` provide independent ranking algorithms;
+  BM25 is the primary/default algorithm and accepts configurable `k1` and `b`.
+- `SearchEngine` loads the persisted index from `SQLiteStorage` at construction,
+  uses posting lists to find candidates, applies AND/OR matching and phrase
+  matching against normalized token positions in stored document content, and
+  returns top-K ranked results with escaped, highlighted snippets.
 
 The crawler emits `CrawledPage` values independently from storage. Callers can
 map a crawled page to a `StoredDocument` and pass its URL as the stable index
@@ -38,11 +45,15 @@ flowchart LR
     Page --> Storage[SQLiteStorage]
     Index --> Storage
     Storage --> Database[(SQLite documents, terms and postings)]
-    Postings -. future .-> Search[Search and ranking]
+    Storage --> Search[SearchEngine]
+    Postings --> Search
+    Query[QueryProcessor] --> Search
+    Search --> Rankers[BM25Ranker / TFIDFRanker]
+    Rankers --> Results[Top-K results and snippets]
 ```
 
 ## Planned modules
 
-Later phases will add a ranking/search service, a cpp-httplib API, and a
-static frontend. Each phase should add focused tests before being integrated
-into the executable.
+The search and ranking library is complete. Later phases will add a
+cpp-httplib API and a static frontend. Each phase should add focused tests
+before being integrated into an executable.
