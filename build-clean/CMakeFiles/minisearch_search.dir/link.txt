@@ -1,0 +1,2 @@
+/usr/bin/ar qc libminisearch_search.a CMakeFiles/minisearch_search.dir/src/query_processor.cpp.o CMakeFiles/minisearch_search.dir/src/ranking.cpp.o CMakeFiles/minisearch_search.dir/src/search.cpp.o
+/usr/bin/ranlib libminisearch_search.a

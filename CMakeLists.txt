@@ -6,8 +6,21 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(CTest)
+include(FetchContent)
 find_package(CURL REQUIRED)
 find_package(SQLite3 REQUIRED)
+find_package(httplib CONFIG QUIET)
+
+if(NOT TARGET httplib::httplib)
+    set(HTTPLIB_TEST OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        cpp-httplib
+        GIT_REPOSITORY https://github.com/yhirose/cpp-httplib.git
+        GIT_TAG v0.18.3
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(cpp-httplib)
+endif()
 
 if(TARGET SQLite3::SQLite3)
     set(MINISEARCH_SQLITE_TARGET SQLite3::SQLite3)
@@ -53,8 +66,22 @@ target_include_directories(minisearch_search PUBLIC include)
 target_link_libraries(minisearch_search PUBLIC minisearch_storage)
 target_compile_options(minisearch_search PRIVATE -Wall -Wextra -Wpedantic)
 
+add_library(minisearch_api
+    src/api.cpp
+)
+target_include_directories(minisearch_api PUBLIC include)
+target_link_libraries(minisearch_api PUBLIC minisearch_search httplib::httplib)
+target_compile_options(minisearch_api PRIVATE -Wall -Wextra -Wpedantic)
+
 add_executable(minisearch-crawl app/crawl_main.cpp)
-target_link_libraries(minisearch-crawl PRIVATE minisearch_crawler)
+target_link_libraries(minisearch-crawl PRIVATE minisearch_crawler minisearch_storage)
+
+add_executable(minisearch-server app/server_main.cpp)
+target_link_libraries(minisearch-server PRIVATE minisearch_api)
+target_compile_definitions(
+    minisearch-server PRIVATE
+    MINISEARCH_FRONTEND_DIR="${CMAKE_CURRENT_SOURCE_DIR}/frontend"
+)
 
 if(BUILD_TESTING)
     add_executable(crawler_tests tests/crawler_tests.cpp)
@@ -76,4 +103,8 @@ if(BUILD_TESTING)
     add_executable(search_tests tests/search_tests.cpp)
     target_link_libraries(search_tests PRIVATE minisearch_search)
     add_test(NAME search_tests COMMAND search_tests)
+
+    add_executable(api_tests tests/api_tests.cpp)
+    target_link_libraries(api_tests PRIVATE minisearch_api)
+    add_test(NAME api_tests COMMAND api_tests)
 endif()

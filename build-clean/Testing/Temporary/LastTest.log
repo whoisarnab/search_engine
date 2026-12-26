@@ -1,0 +1,99 @@
+Start testing: Dec 26 22:46 IST
+----------------------------------------------------------
+1/6 Testing: crawler_tests
+1/6 Test: crawler_tests
+Command: "/Users/arnabbarman/Desktop/search_engine/build-clean/crawler_tests"
+Directory: /Users/arnabbarman/Desktop/search_engine/build-clean
+"crawler_tests" start time: Dec 26 22:46 IST
+Output:
+----------------------------------------------------------
+All crawler tests passed
+<end of output>
+Test time =   0.58 sec
+----------------------------------------------------------
+Test Passed.
+"crawler_tests" end time: Dec 26 22:46 IST
+"crawler_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/6 Testing: text_processing_tests
+2/6 Test: text_processing_tests
+Command: "/Users/arnabbarman/Desktop/search_engine/build-clean/text_processing_tests"
+Directory: /Users/arnabbarman/Desktop/search_engine/build-clean
+"text_processing_tests" start time: Dec 26 22:46 IST
+Output:
+----------------------------------------------------------
+All text-processing tests passed
+<end of output>
+Test time =   0.52 sec
+----------------------------------------------------------
+Test Passed.
+"text_processing_tests" end time: Dec 26 22:46 IST
+"text_processing_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/6 Testing: inverted_index_tests
+3/6 Test: inverted_index_tests
+Command: "/Users/arnabbarman/Desktop/search_engine/build-clean/inverted_index_tests"
+Directory: /Users/arnabbarman/Desktop/search_engine/build-clean
+"inverted_index_tests" start time: Dec 26 22:46 IST
+Output:
+----------------------------------------------------------
+All inverted-index tests passed
+<end of output>
+Test time =   0.47 sec
+----------------------------------------------------------
+Test Passed.
+"inverted_index_tests" end time: Dec 26 22:46 IST
+"inverted_index_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/6 Testing: sqlite_storage_tests
+4/6 Test: sqlite_storage_tests
+Command: "/Users/arnabbarman/Desktop/search_engine/build-clean/sqlite_storage_tests"
+Directory: /Users/arnabbarman/Desktop/search_engine/build-clean
+"sqlite_storage_tests" start time: Dec 26 22:46 IST
+Output:
+----------------------------------------------------------
+All SQLite storage tests passed
+<end of output>
+Test time =   0.56 sec
+----------------------------------------------------------
+Test Passed.
+"sqlite_storage_tests" end time: Dec 26 22:46 IST
+"sqlite_storage_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+5/6 Testing: search_tests
+5/6 Test: search_tests
+Command: "/Users/arnabbarman/Desktop/search_engine/build-clean/search_tests"
+Directory: /Users/arnabbarman/Desktop/search_engine/build-clean
+"search_tests" start time: Dec 26 22:46 IST
+Output:
+----------------------------------------------------------
+All search tests passed
+<end of output>
+Test time =   0.66 sec
+----------------------------------------------------------
+Test Passed.
+"search_tests" end time: Dec 26 22:46 IST
+"search_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+6/6 Testing: api_tests
+6/6 Test: api_tests
+Command: "/Users/arnabbarman/Desktop/search_engine/build-clean/api_tests"
+Directory: /Users/arnabbarman/Desktop/search_engine/build-clean
+"api_tests" start time: Dec 26 22:46 IST
+Output:
+----------------------------------------------------------
+All API tests passed
+<end of output>
+Test time =   0.44 sec
+----------------------------------------------------------
+Test Passed.
+"api_tests" end time: Dec 26 22:46 IST
+"api_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 26 22:46 IST

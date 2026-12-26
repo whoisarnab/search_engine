@@ -141,6 +141,11 @@ void test_search_modes_phrases_ranking_and_persisted_loading() {
     expect(tfidf_results.size() == 1 && tfidf_results[0].score > 0.0,
            "support TF-IDF ranking as an alternative");
 
+    options.top_k = 1;
+    const auto second_page = engine.search_page("alpha", options, 1);
+    expect(second_page.total_results == 2 && second_page.results.size() == 1,
+           "return a stable total count while paging through ranked results");
+
     minisearch::SQLiteStorage reopened(database_file.path().string());
     const minisearch::SearchEngine reopened_engine(reopened);
     expect(reopened_engine.search("\"alpha beta\"").size() == 1,

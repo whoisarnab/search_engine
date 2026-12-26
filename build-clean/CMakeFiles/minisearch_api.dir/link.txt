@@ -1,0 +1,2 @@
+/usr/bin/ar qc libminisearch_api.a CMakeFiles/minisearch_api.dir/src/api.cpp.o
+/usr/bin/ranlib libminisearch_api.a

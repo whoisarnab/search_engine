@@ -1,0 +1,8 @@
+{
+	"InstallScripts" : 
+	[
+		"/Users/arnabbarman/Desktop/search_engine/build-clean/cmake_install.cmake",
+		"/Users/arnabbarman/Desktop/search_engine/build-clean/_deps/cpp-httplib-build/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

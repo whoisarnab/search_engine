@@ -29,6 +29,13 @@ MiniSearch is organized as small C++20 libraries with public headers in
   uses posting lists to find candidates, applies AND/OR matching and phrase
   matching against normalized token positions in stored document content, and
   returns top-K ranked results with escaped, highlighted snippets.
+- `ApiServer` exposes JSON health, statistics, page, and paginated search
+  endpoints, validates query parameters, and applies CORS headers.
+- `minisearch-server` composes SQLite, search, API routes, and the static
+  frontend. The browser UI calls the same-origin C++ API; it has no mock-data
+  or separate frontend runtime.
+- `minisearch-crawl --db PATH` optionally persists crawled pages through
+  `SQLiteStorage`, so the API and frontend can search an actual local index.
 
 The crawler emits `CrawledPage` values independently from storage. Callers can
 map a crawled page to a `StoredDocument` and pass its URL as the stable index
@@ -50,10 +57,12 @@ flowchart LR
     Query[QueryProcessor] --> Search
     Search --> Rankers[BM25Ranker / TFIDFRanker]
     Rankers --> Results[Top-K results and snippets]
+    Results --> API[ApiServer JSON]
+    API --> UI[Static MiniSearch frontend]
 ```
 
 ## Planned modules
 
-The search and ranking library is complete. Later phases will add a
-cpp-httplib API and a static frontend. Each phase should add focused tests
-before being integrated into an executable.
+Search, ranking, the cpp-httplib API, and the static frontend are complete.
+The frontend is served by `minisearch-server`; the search API remains a
+separate library boundary around the existing storage and search modules.

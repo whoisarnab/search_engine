@@ -1,7 +1,9 @@
 #include "minisearch/crawler/crawler.hpp"
+#include "minisearch/sqlite_storage.hpp"
 
 #include <charconv>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -13,16 +15,26 @@ bool parse_size(const std::string& value, std::size_t& output) {
 }
 
 void print_usage() {
-    std::cerr << "Usage: minisearch-crawl [--pages N] [--depth N] URL [URL ...]\n";
+    std::cerr << "Usage: minisearch-crawl [--pages N] [--depth N] [--db PATH] "
+                 "URL [URL ...]\n";
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
     minisearch::crawler::CrawlConfig config;
+    std::optional<std::string> database_path;
     std::vector<std::string> seeds;
     for (int i = 1; i < argc; ++i) {
         const std::string argument(argv[i]);
+        if (argument == "--db" && i + 1 < argc) {
+            database_path = argv[++i];
+            if (database_path->empty()) {
+                print_usage();
+                return 2;
+            }
+            continue;
+        }
         if ((argument == "--pages" || argument == "--depth") && i + 1 < argc) {
             std::size_t value = 0;
             if (!parse_size(argv[++i], value)) {
@@ -45,6 +57,15 @@ int main(int argc, char** argv) {
 
     try {
         const auto result = minisearch::crawler::Crawler(config).crawl(seeds);
+        if (database_path) {
+            minisearch::SQLiteStorage storage(*database_path);
+            for (const auto& page : result.pages) {
+                storage.upsert_document(
+                    {page.url, page.title, page.meta_description, page.text});
+            }
+            std::cerr << "Stored " << result.pages.size() << " crawled pages in "
+                      << *database_path << '\n';
+        }
         for (const auto& page : result.pages) {
             std::cout << "\n## " << page.title << "\n" << page.url << "\n"
                       << page.text << "\n";

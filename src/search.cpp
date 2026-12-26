@@ -72,6 +72,12 @@ SearchEngine::SearchEngine(const SQLiteStorage& storage, TextProcessor text_proc
 
 std::vector<SearchResult> SearchEngine::search(std::string_view query,
                                                const SearchOptions& options) const {
+    return search_page(query, options, 0).results;
+}
+
+SearchPage SearchEngine::search_page(std::string_view query,
+                                     const SearchOptions& options,
+                                     std::size_t offset) const {
     const auto parsed = query_processor_.parse(query);
     if (parsed.terms.empty() && parsed.phrases.empty()) return {};
     if (options.top_k == 0) return {};
@@ -231,8 +237,11 @@ std::vector<SearchResult> SearchEngine::search(std::string_view query,
                   if (left.score != right.score) return left.score > right.score;
                   return left.url < right.url;
               });
+    const auto total_results = results.size();
+    if (offset >= results.size()) return {{}, total_results};
+    results.erase(results.begin(), results.begin() + static_cast<std::ptrdiff_t>(offset));
     if (results.size() > options.top_k) results.resize(options.top_k);
-    return results;
+    return {std::move(results), total_results};
 }
 
 } // namespace minisearch

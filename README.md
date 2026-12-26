@@ -3,8 +3,7 @@
 MiniSearch is a C++20 web search engine, developed in tested phases. It
 provides bounded, robots-aware crawling, HTML/text extraction, reusable text
 normalization/tokenization, an in-memory inverted index, SQLite persistence,
-and a modular search and ranking library. The REST API and browser UI are
-planned phases.
+modular search and ranking, a C++ REST API, and a responsive browser UI.
 
 ## Crawler, indexing, and storage
 
@@ -14,19 +13,20 @@ planned phases.
 - A C++20 compiler
 - libcurl development files
 - SQLite3 development files
+- Network access during the first CMake configure to fetch cpp-httplib v0.18.3
 
 ### Build and test
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
+cmake -S . -B build-phase6 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-phase6 --parallel
+ctest --test-dir build-phase6 --output-on-failure
 ```
 
 ### Crawl
 
 ```sh
-./build/minisearch-crawl --pages 20 --depth 2 https://example.org/
+./build-phase6/minisearch-crawl --db ./minisearch.sqlite --pages 20 --depth 2 https://example.org/
 ```
 
 The CLI prints extracted page titles, URLs, normalized body text, discovered
@@ -35,31 +35,53 @@ bounded by both page count and link depth. The crawler
 identifies itself as `MiniSearchBot/0.1`, reads and caches each origin's
 `robots.txt`, applies matching Allow/Disallow rules and Crawl-delay, uses
 timeouts and a response-size cap, follows a limited number of HTTP(S) redirects,
-and does not fetch non-HTTP(S) URLs.
+and does not fetch non-HTTP(S) URLs. `--db PATH` additionally stores crawled
+pages and their index in SQLite; it is optional, so the original print-only
+workflow remains available.
 
-### Search an existing index
+### Run the API and frontend
 
-`SearchEngine` loads the persisted index from SQLite when it is constructed;
-it does not start a crawl. The default query mode is OR, the default ranker is
-BM25, and the default result limit is 10. Quoted text is treated as an exact
-phrase. Snippets are normalized text with matching terms wrapped in `<mark>`
-tags (and HTML-sensitive characters escaped).
+Start the C++ server after crawling or point it at an existing MiniSearch
+SQLite database:
 
-```cpp
-minisearch::SQLiteStorage storage("minisearch.sqlite");
-minisearch::SearchEngine search(storage);
-
-minisearch::SearchOptions options;
-options.mode = minisearch::QueryMode::And;
-options.top_k = 5;
-options.bm25 = {.k1 = 1.5, .b = 0.65};
-const auto results = search.search("inverted index", options);
+```sh
+./build-phase6/minisearch-server --db ./minisearch.sqlite --host 127.0.0.1 --port 8080
 ```
 
-Select `QueryMode::Or` or `QueryMode::And`, and choose `RankingAlgorithm::BM25`
-or `RankingAlgorithm::TFIDF`. BM25 is the default and primary ranker; its
-`k1` and `b` values are configurable. Unmatched quotes and empty quoted
-phrases are invalid; empty or stop-word-only queries return no results.
+Open <http://127.0.0.1:8080/> for the responsive search interface. The server
+serves the static frontend and its API from the same origin; no separate
+frontend build or mock data is used. Use `--web-root DIRECTORY` to serve a
+different frontend directory. The default database is `minisearch.sqlite` in
+the current working directory.
+
+The API returns JSON:
+
+```sh
+curl "http://127.0.0.1:8080/health"
+curl "http://127.0.0.1:8080/stats"
+curl --get "http://127.0.0.1:8080/search" \
+  --data-urlencode "q=distributed systems" \
+  --data-urlencode "mode=AND" \
+  --data-urlencode "ranking=BM25" \
+  --data-urlencode "page=1" \
+  --data-urlencode "limit=10"
+curl --get "http://127.0.0.1:8080/page" \
+  --data-urlencode "id=https://example.org/"
+```
+
+`GET /search` requires `q`; optional parameters are `mode=OR|AND` (default
+`OR`), `ranking=BM25|TFIDF` (default `BM25`), `page` (default `1`), `limit`
+(default `10`, maximum `100`), and BM25 `k1`/`b`. The response includes ranked
+results, total result count, page count, and request latency. `GET /page?id=ID`
+returns stored page metadata and content. Missing parameters and malformed
+options return structured JSON errors. CORS is enabled for browser clients;
+the unauthenticated server is intended for local development, not direct
+public exposure.
+
+`SearchEngine` loads the persisted index on construction; it does not start a
+crawl. The default query mode is OR, the default ranker is BM25, and quoted
+text is treated as an exact phrase. Snippets are normalized text with matching
+terms wrapped in `<mark>` tags (and HTML-sensitive characters escaped).
 
 ### Current boundaries
 
@@ -72,8 +94,8 @@ document lengths, and index statistics. It supports document upsert, retrieval,
 deletion, and full index snapshot save/load. Empty documents are still counted.
 The search library provides AND/OR matching, quoted phrase matching against
 stored document content (using its normalized token positions), BM25 and TF-IDF
-ranking, top-K results, and highlighted snippets. It is a library only; no
-REST API or frontend is included yet.
+ranking, top-K results, and highlighted snippets. The API/frontend layer
+exposes that existing index without changing crawling or storage behavior.
 
 HTML parsing is intentionally dependency-light rather than a browser-grade
 HTML5 parser. `TextProcessor` lowercases ASCII and common
@@ -89,5 +111,5 @@ conservative limits.
 3. **SQLite storage** — complete; transactional document CRUD and index persistence.
 4. **Search and ranking** — complete; query processing, phrase matching,
    configurable BM25 and TF-IDF ranking, and SQLite-backed search.
-5. **REST API** — expose crawl/index/search operations using cpp-httplib.
-6. **Responsive frontend** — deliver the search UI and end-to-end verification.
+5. **REST API and responsive frontend** — complete; cpp-httplib JSON API,
+   CORS, pagination, and a live-search UI served by the C++ backend.

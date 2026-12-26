@@ -1,0 +1,2 @@
+/usr/bin/ar qc libminisearch_storage.a CMakeFiles/minisearch_storage.dir/src/sqlite_storage.cpp.o
+/usr/bin/ranlib libminisearch_storage.a

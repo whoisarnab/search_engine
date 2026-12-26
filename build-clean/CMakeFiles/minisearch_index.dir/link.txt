@@ -1,0 +1,2 @@
+/usr/bin/ar qc libminisearch_index.a CMakeFiles/minisearch_index.dir/src/inverted_index.cpp.o
+/usr/bin/ranlib libminisearch_index.a

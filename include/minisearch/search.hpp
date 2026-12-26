@@ -36,6 +36,11 @@ struct SearchResult {
     double score{};
 };
 
+struct SearchPage {
+    std::vector<SearchResult> results;
+    std::size_t total_results{};
+};
+
 class SearchEngine {
 public:
     explicit SearchEngine(const SQLiteStorage& storage,
@@ -43,6 +48,8 @@ public:
 
     [[nodiscard]] std::vector<SearchResult> search(
         std::string_view query, const SearchOptions& options = {}) const;
+    [[nodiscard]] SearchPage search_page(
+        std::string_view query, const SearchOptions& options, std::size_t offset) const;
 
 private:
     const SQLiteStorage& storage_;

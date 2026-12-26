@@ -1,0 +1,1 @@
+/usr/bin/c++  -arch arm64 -Wl,-search_paths_first -Wl,-headerpad_max_install_names CMakeFiles/search_tests.dir/tests/search_tests.cpp.o -o search_tests  libminisearch_search.a libminisearch_storage.a libminisearch_index.a libminisearch_text.a /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libsqlite3.tbd
